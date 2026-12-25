@@ -32,9 +32,9 @@ Most free chip design tools are written for Linux. We tested everything on Ubunt
 
 **Ubuntu.** Open the Terminal app.
 
-**macOS.** Use the Docker option in each chapter. We have not tested it on a Mac yet.
+**macOS.** Open the Terminal app. Skip the two `sudo apt` lines in Step 2 and all of Step 3, and choose the Docker option in each chapter. We have not tested this on a Mac yet.
 
-Type all the commands below into this Linux terminal.
+Type all the commands below into this terminal.
 
 ## Step 2: Download this repository
 

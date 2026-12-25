@@ -46,7 +46,7 @@ docker run --rm --user 0 -v "$PWD":/work -w /work --entrypoint bash \
 
 Step 4 in [`../README.md`](../README.md) explains most parts of this command. Two parts are new. `--user 0` makes you the administrator inside the container. `--entrypoint bash` with `-lc` starts a plain terminal instead of the desktop that this image normally opens.
 
-The script takes about 2 minutes on our server. A laptop needs longer. The first lines start with `[INFO]` and come from the image itself. You can ignore them.
+The script takes about 3 minutes on our server. A laptop needs longer. The first lines start with `[INFO]` and come from the image itself. You can ignore them.
 
 ## What you should see
 
