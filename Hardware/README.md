@@ -11,6 +11,8 @@ This folder shows how much energy one MAC takes on different kinds of chips. Eve
 | [`GPU/`](GPU/README.md) | GPU | The graphics card that most people use for AI | Energy measurement planned |
 | [`CIM/`](CIM/README.md) | Compute-in-memory | A memory that does the calculation itself | Planned |
 | `rtl/` | | The circuit that the FPGA and ASIC chapters share | Ready |
+| `weights/` | | The trained model: one text file with 8-bit numbers, for all chips | Ready |
+| `reference/` | | The same model in plain Python, to compare the chips with | Ready |
 
 Do the four steps below once. Then read the FPGA chapter, and after it the ASIC chapter.
 
@@ -47,6 +49,23 @@ git clone -b fnt-tutorial https://github.com/ruhai-lin/Efficient_nanoGPT.git ~/E
 - `sudo` runs a command as the administrator. It asks for the password that you chose in Step 1.
 - `apt` is Ubuntu's app store for the terminal. Here it installs `git`, which downloads projects, and `iverilog`, which simulates circuits.
 - `git clone` copies this repository into the folder `Efficient_nanoGPT` in your home folder. The sign `~` is short for your home folder.
+
+Now let the model write something:
+
+```bash
+cd ~/Efficient_nanoGPT
+python3 Hardware/reference/nanogpt_int8.py
+```
+
+It prints 300 characters in the style of Shakespeare, about 40 per second. The model is tiny, so expect the look of a play and many invented words:
+
+```text
+GLOUCESBY:
+The you have to other news
+With I drts heavy that would been lives.
+```
+
+This program calculates with whole numbers only, like the chips in this folder. It loads the trained model from `weights/nanogpt_int8.hex`. You can open that file in a text editor: each line holds 16 numbers of 8 bits, and the comments say which part of the model they belong to. With the same start and the same `--seed`, every chip has to print exactly the same text. That is how we check that a circuit is correct.
 
 ## Step 3: Test the circuit
 

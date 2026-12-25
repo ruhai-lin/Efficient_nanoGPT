@@ -1,1 +1,6 @@
-*.sh text eol=lf
+# Windows must not add its own line endings to files that Linux tools read
+*.sh       text eol=lf
+*.hex      text eol=lf
+*.v        text eol=lf
+*.tcl      text eol=lf
+Dockerfile text eol=lf

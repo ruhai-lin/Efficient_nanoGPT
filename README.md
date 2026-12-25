@@ -8,6 +8,8 @@ A comprehensive collection of efficient Transformer implementations based on nan
 |---|---|
 | `Software/` | One folder per method, mostly a single Python file: baseline, distillation, pruning, quantization, MoE, MLP-Mixer |
 | `Hardware/` | Start with its [README](Hardware/README.md): how to set up your computer, step by step |
+| `Hardware/weights/` | One INT8 weight file, `nanogpt_int8.hex`, shared by all hardware chapters |
+| `Hardware/reference/` | The same model in plain Python with integers only. Every chip must print the same text |
 | `Hardware/GPU/` | FlashAttention kernel version of the baseline |
 | `Hardware/FPGA/` | Energy at 130 nm with VTR, see its [README](Hardware/FPGA/README.md) |
 | `Hardware/ASIC/` | Energy on sky130 with IIC-OSIC-TOOLS, see its [README](Hardware/ASIC/README.md) |
@@ -287,7 +289,11 @@ File: `Software/Quantization/Quantization.py`
 - INT8 weight quantization with per-channel scaling
 - INT8 activation quantization with per-tensor scaling
 - Comparison metrics: model size, memory usage, inference speed, and accuracy
-- Export functionality for deployment
+- Integers only: `integer_only.py` turns LayerNorm, Softmax and all scale factors into integers too, and writes `nanogpt_int8.hex`, the one weight file that all hardware chapters load
+
+**What you should see:** The model without any floating-point numbers is as good as the original. On 96,000 characters of the validation text the loss is 1.8371 with FP32 and 1.8373 with integers only.
+
+The trained model is saved in `nanogpt_fp32.pt`. When you run the script again, it skips the training and repeats only the quantization.
 
 **When to use:** Use this to reduce model size significantly (up to 4x compression) and speed up inference on hardware that supports INT8 operations.
 

@@ -15,3 +15,7 @@ Hardware/ASIC/energy.txt
 Hardware/FPGA/energy.txt
 Hardware/rtl/*.vvp
 Hardware/rtl/*.vcd
+
+# files written by the quantization chapter
+nanogpt_fp32.pt
+/nanogpt_int8.hex

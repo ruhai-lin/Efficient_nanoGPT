@@ -1,9 +1,12 @@
 # ============================================
 # Quantization.py — Fully Commented (Didactic)
 # Matches the Base style; adds minimal PTQ (SmoothQuant-style) and INT8 inference.
-# Pipeline: Train FP32 → Calibrate → Replace Linear with QuantLinearINT8 → Compare & Export
+# Pipeline: Train FP32 → Calibrate → Replace Linear with QuantLinearINT8 → Compare
+#           → turn the rest into integers and export the file used by all Hardware chapters
 # ============================================
 
+import os
+import sys
 import torch
 import torch.nn as nn
 from torch.nn import functional as F
@@ -13,7 +16,7 @@ from torch.nn import functional as F
 # -------------------------------
 batch_size   = 16
 block_size   = 32
-max_iters    = 3000 # was 5000 in Base.py, reduced for demo purpose
+max_iters    = 5000 # same as Base.py, because the Hardware chapters use this model too
 eval_interval= 100
 learning_rate= 1e-3
 device       = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -158,6 +161,14 @@ class TransformerLM(nn.Module):
 model = TransformerLM().to(device)
 optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
 
+# The trained model is kept in this file, so you can repeat the quantization without training again.
+# Delete the file to train from scratch.
+checkpoint = 'nanogpt_fp32.pt'
+if os.path.exists(checkpoint):
+    model.load_state_dict(torch.load(checkpoint, map_location=device))
+    max_iters = 0
+    print(f"Found {checkpoint}, training skipped.")
+
 for iter in range(max_iters):
     if iter % eval_interval == 0:
         losses = estimate_loss(model)
@@ -167,6 +178,9 @@ for iter in range(max_iters):
     optimizer.zero_grad(set_to_none=True)
     loss.backward()
     optimizer.step()
+
+if max_iters > 0:
+    torch.save(model.state_dict(), checkpoint)
 
 # ============================================
 # Minimal PTQ (SmoothQuant-style) → INT8 inference
@@ -425,7 +439,7 @@ def measure_gen_speed(model, tokens=200):
     return tokens / max(dt, 1e-8)
 
 @torch.no_grad()
-def capture_layer_outputs(model, names, layer_type):
+def capture_layer_outputs(model, names, layer_type, X):
     """
     Grab flattened outputs of layers by name (capped length) to compare FP32 vs INT8.
     """
@@ -443,7 +457,6 @@ def capture_layer_outputs(model, names, layer_type):
         if m is not None and isinstance(m, layer_type):
             hooks.append(m.register_forward_hook(make_hook(n)))
 
-    X, _ = get_batch('val')
     model(X)  # trigger hooks
 
     for h in hooks: h.remove()
@@ -457,8 +470,9 @@ def compare_layers(fp32_model, int8_model, topk=5):
       - Report worst-K by cosine similarity + print MSE.
     """
     lin_names = [n for n,m in fp32_model.named_modules() if isinstance(m, nn.Linear)]
-    outs_fp32 = capture_layer_outputs(fp32_model, lin_names, nn.Linear)
-    outs_int8 = capture_layer_outputs(int8_model, lin_names, QuantLinearINT8)
+    X, _ = get_batch('val')  # both models must read the same text
+    outs_fp32 = capture_layer_outputs(fp32_model, lin_names, nn.Linear, X)
+    outs_int8 = capture_layer_outputs(int8_model, lin_names, QuantLinearINT8, X)
 
     rows = []
     for n in lin_names:
@@ -516,12 +530,37 @@ print("\n[Val Loss]")
 print(f"  FP32: {losses_fp32['val']:.4f}")
 print(f"  INT8: {losses_int8['val']:.4f}")
 
-# 6) Export artifacts + sample with INT8 model
-# export_int8_artifacts(model_int8, "export_int8.pth")
-
-# ------------------------------
-# Text generation demo
-# ------------------------------
+# 6) Sample with the INT8 model
 model_int8.eval()
 context = torch.zeros((1, 1), dtype=torch.long, device=device)
+print("\n[Text from the INT8 model]")
 print(decode(model_int8.generate(context, max_new_tokens=300)[0].tolist()))
+# export_int8_artifacts(model_int8, "export_int8.pth")   # optional: the INT8 Linear layers as a PyTorch file
+
+# ============================================
+# Integers only: the file for the Hardware chapters
+# model_int8 still computes LayerNorm, Softmax and all scales in FP32. integer_only.py turns
+# these into integers as well and writes nanogpt_int8.hex. Hardware/reference/nanogpt_int8.py
+# runs that file in plain Python, exactly as the chips do.
+# ============================================
+from integer_only import export
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Hardware', 'reference'))
+from nanogpt_int8 import NanoGPT, generate
+
+torch.manual_seed(1337)
+unit = export(model_fp32, [get_batch('train')[0] for _ in range(32)], chars, 'nanogpt_int8.hex')
+
+# Same text through both models, one character at a time (plain Python, so only a few windows)
+chip = NanoGPT('nanogpt_int8.hex')
+X, Y = get_batch('val')
+scores = [[chip.logits(t, pos) for pos, t in enumerate(row)] for row in X.tolist()]
+with torch.no_grad():
+    logits, loss_fp32 = model_fp32(X, Y)
+logits_int = torch.tensor(scores, dtype=torch.float64, device=device) * unit
+loss_int = F.cross_entropy(logits_int.view(-1, vocab_size), Y.view(-1))
+same = (logits_int.argmax(-1) == logits.argmax(-1)).float().mean()
+print(f"\n[Integers only, {X.numel()} characters]")
+print(f"  loss FP32: {loss_fp32.item():.4f}   loss integers: {loss_int.item():.4f}   same best guess: {100 * same:.1f}%")
+print("\n[Text from the integer-only model]")
+print(''.join(generate(chip, '\n', 300, seed=1)))
+print("\nTo use your own model in the Hardware chapters, copy nanogpt_int8.hex to Hardware/weights/.")
