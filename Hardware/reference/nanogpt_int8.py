@@ -8,7 +8,7 @@ It needs Python 3 and nothing else.
     python3 Hardware/reference/nanogpt_int8.py
     python3 Hardware/reference/nanogpt_int8.py --prompt "ROMEO:" --chars 500 --seed 7
 """
-import argparse, math, os, time
+import argparse, math, os, sys, time
 
 DIM, HEADS, LAYERS, CONTEXT = 64, 4, 4, 32      # the size of our nanoGPT
 HEAD = DIM // HEADS                             # 16 numbers per attention head
@@ -163,4 +163,5 @@ if __name__ == '__main__':
     print(a.prompt.lstrip('\n'), end='')
     for c in generate(model, a.prompt[:CONTEXT], a.chars, a.seed):
         print(c, end='', flush=True)
-    print('\n\n[%d characters, %.0f per second]' % (a.chars, a.chars / (time.time() - start)))
+    print()
+    print('\n[%d characters, %.0f per second]' % (a.chars, a.chars / (time.time() - start)), file=sys.stderr)

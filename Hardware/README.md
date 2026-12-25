@@ -11,6 +11,7 @@ This folder shows how much energy one MAC takes on different kinds of chips. Eve
 | [`GPU/`](GPU/README.md) | GPU | The graphics card that most people use for AI | Energy measurement planned |
 | [`CIM/`](CIM/README.md) | Compute-in-memory | A memory that does the calculation itself | Planned |
 | `rtl/` | | The circuit that the FPGA and ASIC chapters share | Ready |
+| [`rtl/nanolpu/`](rtl/nanolpu/README.md) | | nanoLPU, a complete chip that runs the whole model and writes text | Works in simulation, not yet drawn as a chip |
 | `weights/` | | The trained model: one text file with 8-bit numbers, for all chips | Ready |
 | `reference/` | | The same model in plain Python, to compare the chips with | Ready |
 

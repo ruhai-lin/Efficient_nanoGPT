@@ -15,6 +15,7 @@ A comprehensive collection of efficient Transformer implementations based on nan
 | `Hardware/ASIC/` | Energy on sky130 with IIC-OSIC-TOOLS, see its [README](Hardware/ASIC/README.md) |
 | `Hardware/CIM/` | Compute-in-memory with NeuroSim (planned) |
 | `Hardware/rtl/` | Verilog shared by the FPGA and ASIC flows |
+| `Hardware/rtl/nanolpu/` | nanoLPU, a chip that runs the whole model and writes text, see its [README](Hardware/rtl/nanolpu/README.md) |
 
 Run the Python scripts from the repository root.
 

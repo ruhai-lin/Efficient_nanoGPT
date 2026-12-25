@@ -19,3 +19,9 @@ Hardware/rtl/*.vcd
 # files written by the quantization chapter
 nanogpt_fp32.pt
 /nanogpt_int8.hex
+
+# nanoLPU simulation
+Hardware/rtl/nanolpu/obj_dir/
+Hardware/rtl/nanolpu/build.log
+Hardware/rtl/nanolpu/chip_*.txt
+Hardware/rtl/nanolpu/python_*.txt
