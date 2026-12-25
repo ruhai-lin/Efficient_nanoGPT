@@ -7,6 +7,7 @@ A comprehensive collection of efficient Transformer implementations based on nan
 | Folder | Content |
 |---|---|
 | `Software/` | One folder per method, mostly a single Python file: baseline, distillation, pruning, quantization, MoE, MLP-Mixer |
+| `Hardware/` | Start with its [README](Hardware/README.md): how to set up your computer, step by step |
 | `Hardware/GPU/` | FlashAttention kernel version of the baseline |
 | `Hardware/FPGA/` | Energy at 130 nm with VTR, see its [README](Hardware/FPGA/README.md) |
 | `Hardware/ASIC/` | Energy on sky130 with IIC-OSIC-TOOLS, see its [README](Hardware/ASIC/README.md) |

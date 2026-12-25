@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
-# Energy of one 8-bit MAC on a generic 130 nm FPGA (VTR). Run inside the container (see README.md).
+# Energy of one 8-bit MAC on a generic 130 nm FPGA. README.md explains how to install VTR and start this script.
 set -euo pipefail
 cd "$(dirname "$0")"
-VTR=${VTR_ROOT:-/opt/vtr}/vtr_flow
+VTR_ROOT=${VTR_ROOT:-$HOME/vtr}
+[ -x "$VTR_ROOT/vpr/vpr" ] || { echo "VTR not found in $VTR_ROOT. Set VTR_ROOT to the folder where you installed it."; exit 1; }
+PATH="$VTR_ROOT/.venv/bin:$VTR_ROOT/vtr_flow/scripts:$PATH"   # for this script only
+VTR=$VTR_ROOT/vtr_flow
 ARCH=$VTR/arch/power/k6_N10_I40_Fi6_L4_frac0_ff1_130nm.xml
 TECH=$VTR/tech/PTM_130nm/130nm.xml
 rm -rf build; mkdir -p build; cd build
 { echo '`define UNSIGNED_MULTIPLIER'; cat ../../rtl/mac8.v; } > mac8.v
+echo "[1/3] Fitting the circuit onto the FPGA"
 # 1. Synthesis, placement, routing and power with VTR's assumed activity.
 run_vtr_flow.py $PWD/mac8.v $ARCH -power -cmos_tech $TECH -temp_dir $PWD/vtr \
   --gen_post_synthesis_netlist on --route_chan_width 60 > flow.log 2>&1 || { tail flow.log; exit 1; }
 cp vtr/mac8.power default.power; cp vtr/mac8.act default.act
+echo "[2/3] Simulating the finished circuit"
 # 2. Simulate the routed netlist with the same inputs as the ASIC flow.
 #    Icarus needs numeric delays, matching port names and no X on unused LUT pins.
 sed -E '/^ *specify/,/endspecify/d' $VTR/primitives.v > prims.v
@@ -27,11 +32,12 @@ sim() { # name, Verilog files of the routed design
   (cd $n && vvp s.vvp > log.txt 2>&1); grep -q "errors=0" $n/log.txt || { echo "simulation $n failed"; tail -3 $n/log.txt; return 1; }
   python3 ../activity.py $n/mac8.vcd default.act $n/mac8.act 10000; rm $n/mac8.vcd
   cp -r vtr $n/vtr; cp $n/mac8.act $n/vtr/mac8.act
-  (cd $n/vtr && ${VTR_ROOT:-/opt/vtr}/vpr/vpr $(basename $ARCH) mac8 --circuit_file mac8.pre-vpr.blif --route_chan_width 60 --power --tech_properties $TECH > vpr2.log 2>&1)
+  (cd $n/vtr && $VTR_ROOT/vpr/vpr $(basename $ARCH) mac8 --circuit_file mac8.pre-vpr.blif --route_chan_width 60 --power --tech_properties $TECH > vpr2.log 2>&1)
   cp $n/vtr/mac8.power $n.power
 }
 sim zero prims.v routed.v
 sim delays routed_delays.v
+echo "[3/3] Energy per MAC"
 # 3. Energy per MAC: dynamic energy does not depend on the clock, static energy does.
 python3 - <<'P' | tee ../energy.txt
 import re
@@ -43,3 +49,6 @@ for name, f in (('VTR default activity', 'default'), ('simulated, no glitches', 
     ed, es = total * dyn * tcrit * 1e12, total * (1 - dyn) * T * 1e12
     print(f'{name:26s} dynamic {ed:6.2f} + static {es:6.2f} = {ed + es:6.2f} pJ/MAC   (max {1e-6/tcrit:.0f} MHz)')
 P
+# A container runs as root. Give the results to the owner of this script.
+cd ..
+[ "$(id -u)" != 0 ] || chown -R --reference=run.sh build energy.txt

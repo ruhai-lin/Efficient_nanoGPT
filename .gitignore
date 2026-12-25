@@ -13,3 +13,5 @@ Hardware/ASIC/librelane.log
 Hardware/FPGA/build/
 Hardware/ASIC/energy.txt
 Hardware/FPGA/energy.txt
+Hardware/rtl/*.vvp
+Hardware/rtl/*.vcd
