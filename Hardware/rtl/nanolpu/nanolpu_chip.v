@@ -12,7 +12,7 @@
 `default_nettype none
 
 module nanolpu_chip #(
-    parameter DIV = 50                      // clock cycles per bit on the cable: 1 million bits per second at 50 MHz
+    parameter DIV = 10                      // clock cycles per bit on the cable: 1 million bits per second at 10 MHz
 ) (
     input  wire clk,
     input  wire rst_n,                      // low: start again

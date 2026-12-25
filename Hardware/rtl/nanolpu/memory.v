@@ -1,5 +1,7 @@
-// The memory of nanoLPU: 7 blocks of 32 KB, together 14,336 words of 16 bytes.
-// Words 0 to 13,289 hold the weights. The last 1,024 words hold the keys and values of earlier characters.
+// The memory of nanoLPU: 14,336 words of 16 bytes, together 224 KB.
+//   blocks 0 to 5   2,048 words each   weights
+//   block 6         1,024 words        the rest of the weights
+//   block 7         1,024 words        keys and values of earlier characters
 `default_nettype none
 
 module memory (
@@ -17,20 +19,21 @@ module memory (
     input  wire [7:0]   b_din,
     output wire [127:0] b_dout
 );
-    // The last block serves both sides. They never need it in the same clock: while keys and values
-    // are used, no weights are read, and while they are written, the weights come from other blocks.
-    wire [127:0] q [0:6];
+    wire [2:0]   block  = a_addr[13:11] == 6 ? {2'b11, a_addr[10]} : a_addr[13:11];
     wire [15:0]  a_mask = 16'h000F << {a_lane, 2'b00};
-    reg  [2:0]   block;
-    always @(posedge clk) if (a_en) block <= a_addr[13:11];
+    wire [127:0] q [0:7];
+    reg  [2:0]   answer;                    // the block that was asked last
+    always @(posedge clk) if (a_en) answer <= block;
+
     genvar i;
-    generate for (i = 0; i < 7; i = i + 1) begin : bank
-        wire a = a_en && a_addr[13:11] == i;
-        wire b = i == 6 && b_en;
-        ram_2048x128 ram (.clk(clk), .en(a | b), .we(b ? b_we : a_we), .mask(b ? 16'd1 << b_byte : a_mask),
-                          .addr(b ? {1'b1, b_addr} : a_addr[10:0]), .din(b ? {16{b_din}} : {4{a_din}}), .dout(q[i]));
+    generate for (i = 0; i < 7; i = i + 1) begin : weights
+        ram #(.A(i == 6 ? 10 : 11)) ram (.clk(clk), .en(a_en && block == i), .we(a_we), .mask(a_mask),
+            .addr(a_addr[(i == 6 ? 9 : 10):0]), .din({4{a_din}}), .dout(q[i]));
     end endgenerate
-    assign a_dout = q[block];
-    assign b_dout = q[6];
+    // The computer can read block 7 too, to test it. The chip itself uses it through the other port.
+    ram #(.A(10)) kv (.clk(clk), .en(b_en || a_en && block == 7), .we(b_en ? b_we : a_we), .mask(b_en ? 16'd1 << b_byte : a_mask),
+                      .addr(b_en ? b_addr : a_addr[9:0]), .din(b_en ? {16{b_din}} : {4{a_din}}), .dout(q[7]));
+    assign a_dout = q[answer];
+    assign b_dout = q[7];
 endmodule
 `default_nettype wire

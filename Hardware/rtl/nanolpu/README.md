@@ -43,8 +43,8 @@ bash check.sh
 |---|---|
 | `nanolpu_chip.v` | The complete chip: the serial port, the last 32 characters, and the two parts below |
 | `nanolpu.v` | The part that calculates |
-| `memory.v` | The memory, made of 7 blocks of 32 KB |
-| `ram_2048x128.v` | One such block for the simulator. A real chip uses a block that was drawn for its factory. |
+| `memory.v` | The memory, made of 8 blocks: 6 with 32 KB and 2 with 16 KB |
+| `ram.v` | One such block for the simulator. A real chip uses a block that was drawn for its factory. |
 | `tables.v` | Two small tables, for Softmax and for the random choice of characters. `make_tables.py` writes them. |
 | `nanolpu_tb.v` | The computer at the other end of the cable |
 
