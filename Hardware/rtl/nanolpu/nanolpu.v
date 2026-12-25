@@ -72,7 +72,7 @@ module nanolpu (
 
     wire [127:0] weight_q, kv_q;
     memory mem (
-        .clk(clk),
+        .clk(clk), .rst(rst),
         .a_en(load_en | peek_en | embed_rd | count_rd), .a_we(load_en), .a_lane(load_addr[1:0]), .a_din(load_data),
         .a_addr(load_en | peek_en ? load_addr[15:2] : embed_rd ? embed_a : wa), .a_dout(weight_q),
         .b_en(score_rd | mix_rd | kv_we), .b_we(kv_we), .b_byte(kv_byte), .b_din(kv_d),

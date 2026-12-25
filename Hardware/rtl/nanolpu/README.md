@@ -43,7 +43,7 @@ bash check.sh
 |---|---|
 | `nanolpu_chip.v` | The complete chip: the serial port, the last 32 characters, and the two parts below |
 | `nanolpu.v` | The part that calculates |
-| `memory.v` | The memory, made of 8 blocks: 6 with 32 KB and 2 with 16 KB |
+| `memory.v` | The memory, made of 7 equal blocks with 32 KB each |
 | `ram.v` | One such block for the simulator. A real chip uses a block that was drawn for its factory. |
 | `tables.v` | Two small tables, for Softmax and for the random choice of characters. `make_tables.py` writes them. |
 | `nanolpu_tb.v` | The computer at the other end of the cable |
@@ -65,4 +65,4 @@ A language model is mostly one thing: long rows of numbers that are multiplied i
 - **The key/value memory** remembers the earlier characters, so that the chip does not calculate them again.
 - **The control** walks through a list of steps: normalize, attention, normalize, feed-forward, four times, and then a score for each of the 65 characters. It adds a random number to each score and picks the highest.
 
-Reading one character and choosing the next takes about 17,700 clock cycles. At 50 MHz, that is 0.35 milliseconds. The model can look at 32 characters. When they are used up, the chip keeps the last 16, reads them again and goes on, so in the long run it writes about 1,500 characters per second.
+Reading one character and choosing the next takes about 17,700 clock cycles. The clock of our chip ticks 10 million times per second (10 MHz), so that is 1.8 milliseconds. The model can look at 32 characters. When they are used up, the chip keeps the last 16, reads them again and goes on, so in the long run it writes about 280 characters per second. That is far more than you can read.
