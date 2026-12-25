@@ -2,6 +2,19 @@
 
 A comprehensive collection of efficient Transformer implementations based on nanoGPT, designed for educational purposes. This repository demonstrates various optimization techniques for language models, including Flash Attention, MLP-Mixer, Mixture of Experts (MoE), Knowledge Distillation, Pruning, and Quantization.
 
+## Repository layout
+
+| Folder | Content |
+|---|---|
+| `Software/` | One folder per method, mostly a single Python file: baseline, distillation, pruning, quantization, MoE, MLP-Mixer |
+| `Hardware/GPU/` | FlashAttention kernel version of the baseline |
+| `Hardware/FPGA/` | Energy at 130 nm with VTR, see its [README](Hardware/FPGA/README.md) |
+| `Hardware/ASIC/` | Energy on sky130 with IIC-OSIC-TOOLS, see its [README](Hardware/ASIC/README.md) |
+| `Hardware/CIM/` | Compute-in-memory with NeuroSim (planned) |
+| `Hardware/rtl/` | Verilog shared by the FPGA and ASIC flows |
+
+Run the Python scripts from the repository root.
+
 ## Table of Contents
 
 1. [Prerequisites](#prerequisites)
@@ -44,7 +57,7 @@ A virtual environment is an isolated Python environment that allows you to manag
 
 2. **Navigate to the project directory**
    ```powershell
-   cd D:\Home\Research\FnT_Tutorial\Efficient_nanoGPT
+   cd path\to\Efficient_nanoGPT
    ```
 
 3. **Create a virtual environment**
@@ -124,7 +137,7 @@ wget https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakesp
 curl -O https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt
 ```
 
-The `input.txt` file should be placed in the `Efficient_nanoGPT` directory (same folder as the Python scripts).
+The `input.txt` file should be placed in the `Efficient_nanoGPT` directory (the repository root, where you run the scripts from).
 
 ---
 
@@ -133,6 +146,8 @@ The `input.txt` file should be placed in the `Efficient_nanoGPT` directory (same
 Each Python file in this repository demonstrates a different optimization technique or architectural variation of the Transformer model. All implementations are based on the Tiny Shakespeare dataset for character-level language modeling.
 
 ### Base.py - Standard Transformer
+
+File: `Software/Baseline/Base.py`
 
 **What it does:** This is the baseline implementation of a GPT-style Transformer model using standard self-attention mechanisms.
 
@@ -154,6 +169,8 @@ Each Python file in this repository demonstrates a different optimization techni
 
 ### FlashAttn.py - Flash Attention Optimization
 
+File: `Hardware/GPU/FlashAttn.py`
+
 **What it does:** Replaces the standard attention implementation with PyTorch's optimized `scaled_dot_product_attention` function, which uses Flash Attention under the hood.
 
 **Key Features:**
@@ -173,6 +190,8 @@ Each Python file in this repository demonstrates a different optimization techni
 
 ### MLPMixer.py - MLP-Mixer Architecture
 
+File: `Software/MLPMixer/MLPMixer.py`
+
 **What it does:** Replaces the self-attention mechanism with simple MLP (Multi-Layer Perceptron) layers that mix information across tokens.
 
 **Key Features:**
@@ -191,6 +210,8 @@ Each Python file in this repository demonstrates a different optimization techni
 ---
 
 ### MoE.py - Mixture of Experts
+
+File: `Software/MoE/MoE.py`
 
 **What it does:** Replaces the standard Feed-Forward Network (FFN) with a Mixture of Experts layer, where multiple expert networks work together.
 
@@ -212,6 +233,8 @@ Each Python file in this repository demonstrates a different optimization techni
 
 ### Distillation.py - Knowledge Distillation
 
+File: `Software/Distillation/Distillation.py`
+
 **What it does:** Trains a smaller "student" model to mimic a larger "teacher" model, transferring knowledge from the teacher to the student.
 
 **Key Features:**
@@ -232,6 +255,8 @@ Each Python file in this repository demonstrates a different optimization techni
 
 ### Pruning.py - Weight Pruning
 
+File: `Software/Pruning/Pruning.py`
+
 **What it does:** Removes less important weights from a trained model by setting them to zero, creating a sparse model.
 
 **Key Features:**
@@ -251,6 +276,8 @@ Each Python file in this repository demonstrates a different optimization techni
 ---
 
 ### Quantization.py - INT8 Quantization
+
+File: `Software/Quantization/Quantization.py`
 
 **What it does:** Converts model weights and activations from 32-bit floating-point (FP32) to 8-bit integers (INT8) to reduce memory usage and potentially speed up inference.
 
@@ -276,7 +303,7 @@ Each Python file in this repository demonstrates a different optimization techni
 Once your environment is set up and `input.txt` is downloaded, you can run any of the scripts like:
 
 ```bash
-python3 Base.py
+python3 Software/Baseline/Base.py
 ```
 
 **Note:** Training will take some time depending on your hardware. The scripts will print training progress periodically and generate sample text at the end.

@@ -3,3 +3,13 @@ input.txt
 
 # ignore venv
 venv/
+
+# hardware flow outputs
+Hardware/ASIC/runs/
+Hardware/ASIC/sim_*/
+Hardware/ASIC/power_*.txt
+Hardware/ASIC/cells_timing.v
+Hardware/ASIC/librelane.log
+Hardware/FPGA/build/
+Hardware/ASIC/energy.txt
+Hardware/FPGA/energy.txt

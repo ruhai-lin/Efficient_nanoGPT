@@ -1,0 +1,8 @@
+{
+  "DESIGN_NAME": "mac8",
+  "VERILOG_FILES": "dir::../rtl/mac8.v",
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 20,
+  "FP_CORE_UTIL": 45,
+  "DRT_THREADS": 8
+}
