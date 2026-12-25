@@ -161,7 +161,7 @@ if __name__ == '__main__':
     a = a.parse_args()
     model, start = NanoGPT(a.weights), time.time()
     print(a.prompt.lstrip('\n'), end='')
-    for c in generate(model, a.prompt[:CONTEXT], a.chars, a.seed):
+    for c in generate(model, a.prompt[-CONTEXT:], a.chars, a.seed):
         print(c, end='', flush=True)
     print()
     print('\n[%d characters, %.0f per second]' % (a.chars, a.chars / (time.time() - start)), file=sys.stderr)

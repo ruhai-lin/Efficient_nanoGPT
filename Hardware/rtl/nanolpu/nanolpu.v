@@ -1,4 +1,4 @@
-// nanoLPU: a chip that does one thing. A character goes in, the next character comes out.
+// The calculating part of nanoLPU. A character goes in, the next character comes out.
 //
 // All weights sit in memory on the chip, in the order in which they are needed, so reading them
 // is just counting: 0, 1, 2, ... There is one row of 16 MACs. Everything else serves this row.
@@ -18,6 +18,8 @@ module nanolpu (
     input  wire [15:0] load_addr,           // {word, quarter of the word}
     input  wire [31:0] load_data,
     input  wire        seed_en,             // load_data is the seed of the random numbers
+    input  wire        peek_en,             // read the memory at load_addr, to test the chip
+    output wire [31:0] peek_data,           // valid two clocks later
     // for every character
     input  wire        start,
     input  wire [6:0]  token_in,            // the character, as a number from 0 to 64
@@ -58,11 +60,6 @@ module nanolpu (
     wire [13:0]  embed_a  = n[6] ? POS_BASE + {7'd0, pos, n[5:4]} : {5'd0, token, n[5:4]};
     wire         scale_rd = state == SCALE && n[2:0] == 0 && !n[7];
     wire         count_rd = state == FETCH && issuing || state == MATRIX && issuing || scale_rd;
-    wire [127:0] weight_q, kv_q;
-    weight_memory weights (
-        .clk(clk), .en(load_en | embed_rd | count_rd), .we(load_en),
-        .lane(4'b0001 << load_addr[1:0]), .din(load_data),
-        .addr(load_en ? load_addr[15:2] : embed_rd ? embed_a : wa), .dout(weight_q));
 
     // Keys and values of earlier characters. Keys: one word per position. Values are stored the other
     // way round, one word holds the same number of 16 positions, so that mixing them is a dot product too.
@@ -72,10 +69,15 @@ module nanolpu (
     wire [9:0]   kv_wa;
     wire [3:0]   kv_byte;
     wire [7:0]   kv_d;
-    memory_1024x128 kv (
-        .clk(clk), .en(score_rd | mix_rd | kv_we), .we(kv_we), .mask(16'd1 << kv_byte), .din({16{kv_d}}),
-        .addr(kv_we ? kv_wa : mix_rd ? {1'b1, layer[1:0], head, row[3:0], col[0]} : {1'b0, layer[1:0], head, n[4:0]}),
-        .dout(kv_q));
+
+    wire [127:0] weight_q, kv_q;
+    memory mem (
+        .clk(clk),
+        .a_en(load_en | peek_en | embed_rd | count_rd), .a_we(load_en), .a_lane(load_addr[1:0]), .a_din(load_data),
+        .a_addr(load_en | peek_en ? load_addr[15:2] : embed_rd ? embed_a : wa), .a_dout(weight_q),
+        .b_en(score_rd | mix_rd | kv_we), .b_we(kv_we), .b_byte(kv_byte), .b_din(kv_d),
+        .b_addr(kv_we ? kv_wa : mix_rd ? {1'b1, layer[1:0], head, row[3:0], col[0]} : {1'b0, layer[1:0], head, n[4:0]}),
+        .b_dout(kv_q));
 
     reg signed [15:0] x [0:63];             // the running state of the current character ("residual stream")
     reg [127:0] buf0 [0:15];                // 256 numbers of 8 bits
@@ -112,9 +114,10 @@ module nanolpu (
     reg         read1, kv1;
     reg [127:0] word;                       // the word that is in use now
     always @(posedge clk) begin
-        read1 <= embed_rd | count_rd;  kv1 <= score_rd | mix_rd;
+        read1 <= embed_rd | count_rd | peek_en;  kv1 <= score_rd | mix_rd;
         if (read1) word <= weight_q; else if (kv1) word <= kv_q;
     end
+    assign peek_data = word[32*load_addr[1:0] +: 32];
 
     // stage 2: the 16 MACs
     wire use_buf1 = k2 == PROJ || k2 == FC1 || k2 == W_SCORE || k2 == W_SOFT;

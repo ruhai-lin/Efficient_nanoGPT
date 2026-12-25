@@ -1,69 +1,62 @@
-// Loads the weights into nanoLPU through its pins, gives it one character, and prints what it writes.
+// A computer at the other end of the serial cable. It sends the weights to nanoLPU, types the
+// beginning of a text, presses Enter, and shows what comes back.
 // Options: +chars=300 +seed=1 +prompt=To_be,_or +weights=path/to/nanogpt_int8.hex   (_ stands for a space)
+//          +test   read all the weights back and compare them
 `timescale 1ns / 1ps
 module nanolpu_tb;
-    localparam WORDS = 13290;
-    reg         clk = 0, rst = 1, load_en = 0, seed_en = 0, start = 0;
-    reg  [15:0] load_addr = 0;
-    reg  [31:0] load_data = 0;
-    reg  [6:0]  token_in = 0;
-    reg  [4:0]  pos_in = 0;
-    wire        busy;
-    wire [6:0]  token_out;
-    nanolpu dut (.clk(clk), .rst(rst), .load_en(load_en), .load_addr(load_addr), .load_data(load_data), .seed_en(seed_en),
-                 .start(start), .token_in(token_in), .pos_in(pos_in), .busy(busy), .token_out(token_out));
+    localparam WORDS = 13290, DIV = 4;      // a faster cable than in real life, to save simulation time
+    reg  clk = 0, rst_n = 0, rx = 1;
+    wire tx, busy;
+    nanolpu_chip #(.DIV(DIV)) chip (.clk(clk), .rst_n(rst_n), .rx(rx), .tx(tx), .busy(busy));
     always #10 clk = ~clk;                  // 50 MHz
 
-    // the 65 characters the model knows, in the order of the weight file
-    reg [8*65-1:0] abc = "\n !$&',-.3:;?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-    function [7:0] letter(input [6:0] t); letter = abc[8*(64 - t) +: 8]; endfunction
-    function [6:0] number(input [7:0] c); integer j; begin number = 0; for (j = 0; j < 65; j = j + 1) if (letter(j[6:0]) == c) number = j[6:0]; end endfunction
+    task put(input [7:0] c); integer b; begin
+        rx = 0; repeat (DIV) @(negedge clk);
+        for (b = 0; b < 8; b = b + 1) begin rx = c[b]; repeat (DIV) @(negedge clk); end
+        rx = 1; repeat (DIV) @(negedge clk);
+    end endtask
+    task get(output [7:0] c); integer b; begin
+        while (tx) @(negedge clk);          // the start bit
+        repeat (DIV + DIV / 2) @(negedge clk);
+        for (b = 0; b < 8; b = b + 1) begin c[b] = tx; repeat (DIV) @(negedge clk); end
+    end endtask
+    task command(input [7:0] c, input [31:0] v); begin put(c); put(v[7:0]); put(v[15:8]); put(v[23:16]); put(v[31:24]); end endtask
 
     reg [127:0]   image [0:WORDS-1];
-    reg [6:0]     text [0:99999];           // everything that has been read or written so far
     reg [8*200:1] path;
     reg [8*32:1]  prompt;
-    integer chars, seed, w, i, a, len, pos, done, cycles, total, steps;
-
-    // feed one character; the model answers with the next one
-    task step(input [6:0] t, input integer p); begin
-        @(negedge clk); start = 1; token_in = t; pos_in = p[4:0]; cycles = 0;
-        @(negedge clk); start = 0;
-        while (busy) begin @(negedge clk); cycles = cycles + 1; end
-        total = total + cycles; steps = steps + 1;
-    end endtask
+    reg [7:0]     c;
+    integer       chars, seed, i, j, errors;
+    time          begun;
 
     initial begin
         if (!$value$plusargs("chars=%d", chars)) chars = 300;
         if (!$value$plusargs("seed=%d", seed)) seed = 1;
         if (!$value$plusargs("weights=%s", path)) path = "../../weights/nanogpt_int8.hex";
         $readmemh(path, image);
-        len = 0;
+        repeat (8) @(negedge clk); rst_n = 1; repeat (8) @(negedge clk);
+
+        command(8'h80, (4 * WORDS) << 16);
+        for (i = 0; i < WORDS; i = i + 1) for (j = 0; j < 16; j = j + 1) put(image[i][8*j +: 8]);
+        if ($test$plusargs("test")) begin
+            errors = 0;
+            command(8'h81, (4 * WORDS) << 16);
+            for (i = 0; i < WORDS; i = i + 1) for (j = 0; j < 16; j = j + 1) begin
+                get(c); if (c !== image[i][8*j +: 8]) errors = errors + 1;
+            end
+            $display("[memory test: %0d bytes read back, %0d errors]", 16 * WORDS, errors);
+        end
+        command(8'h82, seed);
+
         if ($value$plusargs("prompt=%s", prompt)) begin
             for (i = 32; i > 0; i = i - 1) if (prompt[8*i -: 8] != 0) begin
-                if (prompt[8*i -: 8] == "_") prompt[8*i -: 8] = " ";
-                text[len] = number(prompt[8*i -: 8]); $write("%c", prompt[8*i -: 8]); len = len + 1;
+                c = prompt[8*i -: 8] == "_" ? " " : prompt[8*i -: 8]; put(c); $write("%c", c);
             end
-        end else begin text[0] = 0; len = 1; end
-        repeat (4) @(negedge clk); rst = 0;
-        for (w = 0; w < WORDS; w = w + 1) for (i = 0; i < 4; i = i + 1) begin
-            @(negedge clk); a = 4 * w + i; load_en = 1; load_addr = a[15:0]; load_data = image[w][32*i +: 32];
-        end
-        @(negedge clk); load_en = 0; seed_en = 1; load_data = seed; @(negedge clk); seed_en = 0;
-
-        total = 0; steps = 0; pos = 0;
-        for (i = 0; i < len - 1; i = i + 1) begin step(text[i], pos); pos = pos + 1; end
-        for (done = 0; done < chars; done = done + 1) begin
-            if (pos == 32) begin            // the model sees 32 characters: keep the last 16 and go on
-                pos = 0;
-                for (i = len - 16; i < len - 1; i = i + 1) begin step(text[i], pos); pos = pos + 1; end
-            end
-            step(text[len - 1], pos); pos = pos + 1;
-            text[len] = token_out; len = len + 1;
-            $write("%c", letter(token_out)); $fflush;
-        end
+        end else put("\n");
+        put(8'h0D); begun = $time;
+        for (i = 0; i < chars; i = i + 1) begin get(c); $write("%c", c); $fflush; end
         $write("\n");
-        $fdisplay(32'h8000_0002, "\n[%0d characters, %0d clock cycles each]", chars, total / steps);
+        $fdisplay(32'h8000_0002, "\n[%0d characters in %0d ms on the chip]", chars, ($time - begun) / 1000000);
         $finish(0);
     end
 endmodule

@@ -1,13 +1,10 @@
 # nanoLPU: a chip that writes
 
-nanoLPU is a chip that can do only one thing: run the nanoGPT model of this repository. You give it a character, and it answers with the next one. All 210,000 weights are stored on the chip itself, so nothing has to be fetched from an external memory. Real language processors such as the LPU from Groq follow the same idea on a much larger scale.
+nanoLPU is a chip that can do only one thing: run the nanoGPT model of this repository. You connect it to a computer with a serial cable, type the beginning of a text and press Enter. The chip continues the text until you press another key.
 
-| File | What it is |
-|---|---|
-| `nanolpu.v` | The chip, about 340 lines of Verilog |
-| `tables.v` | Two small tables, for Softmax and for the random choice of characters. `make_tables.py` writes them. |
-| `memories.v` | The memory. A factory replaces it with its own memory blocks. |
-| `nanolpu_tb.v` | The outside world: it loads the weights, sends the first character and prints the answers. |
+All 210,000 weights of the model are stored on the chip itself, so nothing has to be fetched from an external memory. Real language processors, such as the LPU from Groq, follow the same idea on a much larger scale.
+
+Nobody has built nanoLPU yet. For now, it lives in a simulator.
 
 ## Let it write
 
@@ -16,11 +13,11 @@ Simulating a whole chip is a lot of work, so we use [Verilator](https://www.veri
 ```bash
 sudo apt install -y verilator g++ make
 cd ~/Efficient_nanoGPT/Hardware/rtl/nanolpu
-verilator --binary -O3 --top-module nanolpu_tb -o nanolpu nanolpu_tb.v nanolpu.v memories.v tables.v
+verilator --binary -O3 --timescale 1ns/1ps --top-module nanolpu_tb -o nanolpu *.v
 ./obj_dir/nanolpu +chars=300
 ```
 
-The third line needs about half a minute. The last line starts the chip, and the text appears character by character:
+The third line needs about half a minute. The last line starts the chip. First the weights travel through the cable, which takes some seconds. Then the text appears character by character:
 
 ```text
 GLOUCESBY:
@@ -28,17 +25,28 @@ The you have to other news
 With I drts heavy that would been lives.
 ```
 
-You can also give it a beginning and change the dice. Write `_` for a space:
+You can also choose the beginning and another start value for the random numbers. Write `_` for a space:
 
 ```bash
 ./obj_dir/nanolpu +chars=300 +seed=7 +prompt=To_be,_or_not_to_be
 ```
 
-Is the circuit correct? This script lets the chip and the Python program from `../../reference` write the same five texts and compares every character:
+Is the circuit correct? This script lets the chip and the Python program from `../../reference` write the same five texts and compares every character. It also reads all the weights back from the chip:
 
 ```bash
 bash check.sh
 ```
+
+## The files
+
+| File | What it is |
+|---|---|
+| `nanolpu_chip.v` | The complete chip: the serial port, the last 32 characters, and the two parts below |
+| `nanolpu.v` | The part that calculates |
+| `memory.v` | The memory, made of 7 blocks of 32 KB |
+| `ram_2048x128.v` | One such block for the simulator. A real chip uses a block that was drawn for its factory. |
+| `tables.v` | Two small tables, for Softmax and for the random choice of characters. `make_tables.py` writes them. |
+| `nanolpu_tb.v` | The computer at the other end of the cable |
 
 ## How it works
 
@@ -57,4 +65,4 @@ A language model is mostly one thing: long rows of numbers that are multiplied i
 - **The key/value memory** remembers the earlier characters, so that the chip does not calculate them again.
 - **The control** walks through a list of steps: normalize, attention, normalize, feed-forward, four times, and then a score for each of the 65 characters. It adds a random number to each score and picks the highest.
 
-One character takes about 17,700 clock cycles. At 50 MHz, that would be 2,800 characters per second.
+Reading one character and choosing the next takes about 17,700 clock cycles. At 50 MHz, that is 0.35 milliseconds. The model can look at 32 characters. When they are used up, the chip keeps the last 16, reads them again and goes on, so in the long run it writes about 1,500 characters per second.
